@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dialogue-reel"
+version = "0.1.0"
+description = "Turn a dialogue script and a folder of pictures into a narrated video with captions"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Tinashe Sydney" }]
+dependencies = ["edge-tts>=7.0", "PyYAML>=6.0"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Environment :: Console",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+
+[project.optional-dependencies]
+examples = ["Pillow>=9"]
+test = ["pytest>=7", "Pillow>=9"]
+
+[project.scripts]
+dialogue-reel = "dialogue_reel.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/tinashesydney/dialogue-reel"
+Issues = "https://github.com/tinashesydney/dialogue-reel/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

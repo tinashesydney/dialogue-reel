@@ -1,0 +1,11 @@
+# The same idea in YAML. Each item has one key: a marker (scene, shot, clip, pause) or a speaker.
+script:
+  - scene: harbour
+  - Narrator: On a windy point at the edge of the bay stood a red and white lighthouse.
+  - shot: keeper
+  - Ada: Morning, Pip. You're up early.
+  - shot: gull
+  - Pip: I'm always up early!
+  - pause: 0.5
+  - scene: night
+  - Narrator: That night, the light kept turning.

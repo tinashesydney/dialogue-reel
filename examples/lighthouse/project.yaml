@@ -1,0 +1,26 @@
+# dialogue-reel example project. Paths are relative to this file.
+title: The Lighthouse and the Gull
+script: script.txt
+assets: assets
+music: music/pad.wav
+output: out/lighthouse.mp4
+
+aspect: "16:9"        # or "9:16" for vertical video
+height: 1080          # the short side in pixels
+fps: 30
+
+characters:
+  Narrator:
+    voice: en-AU-NatashaNeural
+    rate: "-5%"
+    show_name: false
+  Ada:
+    voice: en-AU-WilliamMultilingualNeural
+    rate: "-4%"
+    pitch: "-2Hz"
+    colour: "#FFB703"
+  Pip:
+    voice: en-GB-MaisieNeural
+    rate: "+8%"
+    pitch: "+20Hz"
+    colour: "#8ECAE6"

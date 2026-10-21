@@ -1,0 +1,29 @@
+# The Lighthouse and the Gull: a short example for dialogue-reel.
+# All characters are fictional.
+
+[scene: harbour]
+Narrator: On a windy point at the edge of the bay stood a red and white lighthouse.
+Narrator: Its keeper, Ada, had looked after the light for thirty years.
+
+[shot: keeper]
+Ada: Morning, Pip. You're up early.
+
+[shot: gull]
+Pip (squawking): I'm always up early! The fishing boats are back, and somebody dropped a chip on the jetty.
+Ada: You and your chips.
+
+[clip: gull_flyby]
+Pip: Watch this. Fastest gull on the coast!
+
+[shot: keeper]
+Ada: Very impressive. Now, can you help me with something?
+Ada: A storm is coming tonight, and I need someone to keep watch for boats
+while I polish the big lamp.
+[pause: 0.8]
+
+[shot: gull]
+Pip: A real job? For me? I won't let you down.
+
+[scene: night]
+Narrator: That night the wind howled, but the light kept turning, and a small grey gull kept watch beside it.
+Ada: Thanks, Pip. Good work.

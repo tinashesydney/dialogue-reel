@@ -1,0 +1,12 @@
+# The YAML script, as a vertical (9:16) video at 720 px wide.
+script: script.yaml
+assets: assets
+music: music/pad.wav
+output: out/lighthouse-vertical.mp4
+aspect: "9:16"
+height: 720
+
+characters:
+  Narrator: {voice: en-AU-NatashaNeural, rate: "-5%", show_name: false}
+  Ada: {voice: en-AU-WilliamMultilingualNeural, rate: "-4%", colour: "#FFB703"}
+  Pip: {voice: en-GB-MaisieNeural, rate: "+8%", pitch: "+20Hz", colour: "#8ECAE6"}

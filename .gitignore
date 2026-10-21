@@ -1,0 +1,38 @@
+# Secrets: never commit an API key or token
+.env
+.env.*
+*.key
+*.pem
+*api_key*
+*apikey*
+secrets/
+
+# Media and generated output (the example makes its own with make_assets.py)
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.png
+*.jpg
+*.jpeg
+*.webp
+!docs/*.jpg
+*.srt
+*.ass
+build/
+out/
+dist/
+*.part.mp4
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
