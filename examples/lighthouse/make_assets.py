@@ -74,8 +74,10 @@ def make_pictures():
     img = gradient((120, 190, 240), (230, 240, 255))
     d = ImageDraw.Draw(img)
     sea(d, 1250, (40, 110, 170))
-    d.polygon([(950, 1260), (1450, 1260), (1370, 1170), (1030, 1170)], fill=(110, 100, 90))
-    lighthouse(d, 1200, 1180, 560)
+    # Keep the lighthouse near the middle so a 16:9 crop and a 9:16 crop both show it.
+    cx = S // 2
+    d.polygon([(cx - 250, 1260), (cx + 250, 1260), (cx + 170, 1170), (cx - 170, 1170)], fill=(110, 100, 90))
+    lighthouse(d, cx, 1180, 560)
     img.save(os.path.join(ASSETS, 'harbour.png'))
 
     img = gradient((150, 200, 235), (200, 225, 245))
@@ -120,7 +122,8 @@ def make_clip(seconds=3, fps=30, w=1280, h=1280):
         d.polygon([(x - 120, y - flap), (x, y), (x + 120, y - flap), (x, y - 20)], fill=(250, 250, 250), outline=(80, 80, 80))
         p.stdin.write(frame.tobytes())
     p.stdin.close()
-    p.wait()
+    if p.wait() != 0:
+        raise RuntimeError('ffmpeg failed while making the example clip')
 
 
 def make_music(seconds=24, rate=48000):

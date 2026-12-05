@@ -10,6 +10,7 @@ from .captions import build_captions, to_ass, to_srt
 from .config import ASPECTS, ConfigError, load_project
 from .plan import build_plan
 from .script import ScriptError, load_script, speakers
+from .render import AAC_PEAK_HEADROOM_DB
 from .tts import estimate_seconds, synthesise
 
 
@@ -64,8 +65,12 @@ def cmd_build(args):
     os.makedirs(build, exist_ok=True)
     lines = [(e.value, e.text) for e in events if e.kind == 'line']
     log(f'{len(lines)} line(s), output {size[0]}x{size[1]} ({proj.aspect})')
-    speech = synthesise(lines, proj.characters, os.path.join(build, 'voices'), backend=args.voices,
-                        concurrency=proj.tts_concurrency, log=log)
+    try:
+        speech = synthesise(lines, proj.characters, os.path.join(build, 'voices'), backend=args.voices,
+                            concurrency=proj.tts_concurrency, log=log)
+    except RuntimeError as e:
+        log(f'error: {e}')
+        return 1
     plan = build_plan(events, [s.duration for s in speech], proj.assets, proj.fps, proj.lead_in, proj.gap,
                       proj.scene_gap, proj.tail, words=[s.words for s in speech])
     with open(os.path.join(build, 'plan.json'), 'w', encoding='utf-8') as f:
@@ -87,7 +92,9 @@ def cmd_build(args):
     log('sound: voices, music and loudness')
     voice = render.build_voice_track(plan.cues, speech, plan.total, os.path.join(build, 'voice.wav'))
     mix = render.mix_audio(voice, proj.music, plan.total, proj.music_volume, proj.duck, build)
-    final_audio = render.loudnorm(mix, os.path.join(build, 'final_audio.wav'), proj.loudness, proj.true_peak)
+    # Leave a little room under the true-peak ceiling. AAC encoding adds some back.
+    peak_target = max(-9.0, proj.true_peak - AAC_PEAK_HEADROOM_DB)
+    final_audio = render.loudnorm(mix, os.path.join(build, 'final_audio.wav'), proj.loudness, peak_target)
     log('final video' + (' with captions' if ass else ''))
     render.mux(video, final_audio, proj.output, ass)
     lufs, peak = render.measure_loudness(proj.output)
@@ -146,6 +153,9 @@ def main(argv=None):
         return args.func(args)
     except (ConfigError, ScriptError) as e:
         log(f'error: {e}')
+        return 2
+    except FileNotFoundError as e:
+        log(f'error: file not found: {e.filename or e}')
         return 2
     except Exception as e:
         from .render import RenderError

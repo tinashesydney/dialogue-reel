@@ -53,6 +53,22 @@ def test_motions_cycle():
     assert [s.motion for s in p.segments] == ['zoom_in', 'pan_right', 'zoom_out', 'pan_left', 'zoom_in']
 
 
+def test_pause_between_clip_and_line():
+    p = plan('[shot: a]\n[clip: wave.mp4]\n[pause: 0.5]\nA: two', [1], lead_in=0, gap=0, tail=0)
+    assert [(s.source, s.start, s.end) for s in p.segments] == [
+        ('/a/a.png', 0, 0.5), ('/a/wave.mp4', 0.5, 1.5)]
+
+
+def test_unused_clip_is_an_error():
+    with pytest.raises(ScriptError, match='followed by a spoken line'):
+        plan('[shot: a]\nA: hi\n[clip: wave.mp4]', [1])
+
+
+def test_two_clips_in_a_row():
+    with pytest.raises(ScriptError, match='still waiting'):
+        plan('[shot: a]\n[clip: wave.mp4]\n[clip: other.mp4]\nA: hi', [1])
+
+
 def test_line_before_picture_is_an_error():
     with pytest.raises(ScriptError, match='before any'):
         plan('A: hello', [1])

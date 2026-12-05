@@ -9,6 +9,7 @@ secrets/
 
 # Media and generated output (the example makes its own with make_assets.py)
 *.mp4
+!docs/lighthouse-preview.mp4
 *.mov
 *.webm
 *.mkv
