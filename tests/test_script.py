@@ -27,6 +27,12 @@ chips.
     assert ev[6].lineno == 9
 
 
+def test_unicode_speaker_name():
+    ev = parse_text('José: Hola, Ada.\nÉlodie: Bonjour.')
+    assert speakers(ev) == ['José', 'Élodie']
+    assert ev[0].text == 'Hola, Ada.'
+
+
 def test_speakers_in_order():
     ev = parse_text('[shot: a]\nPip: hi\nAda: hello\nPip: bye')
     assert speakers(ev) == ['Pip', 'Ada']

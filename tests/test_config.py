@@ -45,6 +45,15 @@ def test_bad_config(tmp_path, data, msg):
         load_project(write(tmp_path, data))
 
 
+def test_rejects_bad_ranges_and_character_shape(tmp_path):
+    with pytest.raises(ConfigError, match='gap'):
+        load_project(write(tmp_path, {'script': 's.txt', 'gap': -1}))
+    with pytest.raises(ConfigError, match='caption_max_chars'):
+        load_project(write(tmp_path, {'script': 's.txt', 'caption_max_chars': 0}))
+    with pytest.raises(ConfigError, match='characters'):
+        load_project(write(tmp_path, {'script': 's.txt', 'characters': ['Ada']}))
+
+
 def test_short_character_form_and_us_spelling(tmp_path):
     p = load_project(write(tmp_path, {'script': 's.txt', 'characters': {'Ada': 'en-AU-NatashaNeural',
                                                                          'Pip': {'voice': 'x', 'color': '#112233'}}}))

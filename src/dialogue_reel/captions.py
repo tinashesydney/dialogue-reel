@@ -16,8 +16,10 @@ class Caption:
 
 def _balanced(words: List[str], max_chars: int) -> List[str]:
     """Split words into the fewest pieces that fit, with the pieces as even as possible."""
+    if not words:
+        return []
     total = len(' '.join(words))
-    n = -(-total // max_chars)
+    n = max(1, -(-total // max_chars))
     while True:
         target = total / n
         pieces, cur = [], []
@@ -33,20 +35,41 @@ def _balanced(words: List[str], max_chars: int) -> List[str]:
         n += 1
 
 
-def split_text(text: str, max_chars: int) -> List[str]:
-    """Split at sentence ends first, then into even pieces of whole words, each within max_chars."""
+def _pack(pieces: List[str], max_chars: int) -> List[str]:
+    """Join neighbouring pieces while they still fit on one caption."""
+    packed: List[str] = []
+    for p in pieces:
+        if packed and len(packed[-1]) + 1 + len(p) <= max_chars:
+            packed[-1] += ' ' + p
+        else:
+            packed.append(p)
+    return packed
+
+
+def _fit_piece(text: str, max_chars: int) -> List[str]:
+    """Fit one sentence. Break at a comma or semicolon before splitting words in half."""
     if len(text) <= max_chars:
         return [text]
-    out = []
-    for p in (p for p in re.split(r'(?<=[.!?])\s+', text) if p):
-        out += [p] if len(p) <= max_chars else _balanced(p.split(), max_chars)
-    joined = []
-    for p in out:   # put short neighbouring sentences back together where they fit
-        if joined and len(joined[-1]) + 1 + len(p) <= max_chars:
-            joined[-1] += ' ' + p
-        else:
-            joined.append(p)
-    return joined
+    clauses = [p for p in re.split(r'(?<=[,;])\s+', text) if p]
+    if len(clauses) > 1:
+        parts: List[str] = []
+        for clause in clauses:
+            parts += _fit_piece(clause, max_chars)
+        return _pack(parts, max_chars)
+    words = text.split()
+    return _balanced(words, max_chars) if words else [text]
+
+
+def split_text(text: str, max_chars: int) -> List[str]:
+    """Split at sentence ends and clause breaks, then into even pieces of whole words."""
+    if max_chars < 1:
+        raise ValueError('max_chars must be at least 1')
+    if len(text) <= max_chars:
+        return [text]
+    parts: List[str] = []
+    for sentence in (p for p in re.split(r'(?<=[.!?])\s+', text) if p):
+        parts += _fit_piece(sentence, max_chars)
+    return _pack(parts, max_chars)
 
 
 def chunk_cue(cue: Cue, max_chars: int) -> List[Caption]:
@@ -67,6 +90,8 @@ def chunk_cue(cue: Cue, max_chars: int) -> List[Caption]:
         else:
             s = t
             e = cue.end if k == len(parts) - 1 else t + dur * len(p) / total_chars
+        s = min(max(s, cue.start), cue.end)
+        e = min(max(e, s), cue.end)
         caps.append(Caption(round(s, 3), round(e, 3), cue.speaker, p))
         t = e
     return caps
@@ -76,14 +101,20 @@ def build_captions(cues: List[Cue], max_chars: int = 84, linger: float = 0.25) -
     caps = []
     for c in cues:
         caps += chunk_cue(c, max_chars)
-    # let each caption stay up a moment after the voice stops, but never overlap the next one
+    # Let each caption stay up a moment after the voice stops. Never shorten one,
+    # and never let it run into the caption that follows (a tiny gap used to do both).
     for i, c in enumerate(caps):
         if i + 1 == len(caps):
-            c.end = round(c.end + linger, 3)
+            c.end = round(max(c.start, c.end + linger), 3)
             continue
         nxt = caps[i + 1].start
-        if nxt > c.end:
-            c.end = round(min(c.end + linger, nxt - 0.02), 3)
+        room = nxt - 0.02
+        if room >= c.end:
+            c.end = round(min(c.end + linger, room), 3)
+        elif c.end > nxt:
+            c.end = round(max(c.start, min(c.end, nxt)), 3)
+        if c.end < c.start:
+            c.end = c.start
     return caps
 
 

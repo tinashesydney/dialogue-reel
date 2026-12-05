@@ -72,7 +72,7 @@ def build_plan(events: List[Event], durations: List[float], assets_dir: str, fps
     cues: List[Cue] = []
     spans = []                 # (source, start, end) in time order
     current: Optional[str] = None
-    pending_clip: Optional[str] = None
+    pending_clip = None          # (path, line number) until the next spoken line uses it
     span_start = 0.0
     first_line_seen = False
 
@@ -90,7 +90,9 @@ def build_plan(events: List[Event], durations: List[float], assets_dir: str, fps
             if e.kind == 'scene' and first_line_seen:
                 t += scene_gap     # the new scene settles on screen before anyone speaks
         elif e.kind == 'clip':
-            pending_clip = resolve(assets_dir, e.value)
+            if pending_clip:
+                raise ScriptError(f'line {e.lineno}: another [clip] is still waiting for a spoken line')
+            pending_clip = (resolve(assets_dir, e.value), e.lineno)
         elif e.kind == 'pause':
             if current is None:
                 raise ScriptError(f'line {e.lineno}: [pause] before any [scene] or [shot]')
@@ -104,7 +106,7 @@ def build_plan(events: List[Event], durations: List[float], assets_dir: str, fps
             d = float(durations[li])
             if pending_clip:
                 back = current
-                switch(pending_clip, t)
+                switch(pending_clip[0], t)
                 cues.append(Cue(li, e.value, e.text, round(t, 3), round(t + d, 3), list(words[li])))
                 t += d
                 switch(back, t)
@@ -113,6 +115,8 @@ def build_plan(events: List[Event], durations: List[float], assets_dir: str, fps
                 cues.append(Cue(li, e.value, e.text, round(t, 3), round(t + d, 3), list(words[li])))
                 t += d
             li += 1
+    if pending_clip:
+        raise ScriptError(f'line {pending_clip[1]}: [clip] must be followed by a spoken line')
     total = round(t + tail, 3)
     if current is not None:
         spans.append((current, span_start, total))

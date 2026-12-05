@@ -8,6 +8,8 @@ I wrote it to make short animated story videos for children learning English, wh
 
 ![A frame from the example video](docs/example-frame.jpg)
 
+A 480p preview of the example, with voices and captions, is in [docs/lighthouse-preview.mp4](docs/lighthouse-preview.mp4) (about 3 MB). The commands below build the full 1080p video.
+
 ## Features
 
 - **Simple scripts** in plain text or YAML: `Ada: Morning, Pip.` plus markers like `[scene: harbour]` and `[pause: 1.5]`.
@@ -22,15 +24,18 @@ I wrote it to make short animated story videos for children learning English, wh
 
 - Python 3.9 or later
 - [FFmpeg](https://ffmpeg.org/) 4.4 or later, with `ffmpeg` and `ffprobe` on your `PATH` (it needs the `libass` subtitles filter, which most builds include)
+- The DejaVu Sans font for the default burned-in captions (`fonts-dejavu-core` on Debian and Ubuntu). Set `caption_font` if you want a different installed font.
 - An internet connection for the real voices (edge-tts uses an online service)
 
 ## Install
 
     git clone https://github.com/tinashesydney/dialogue-reel.git
     cd dialogue-reel
-    python -m venv .venv
+    python3 -m venv .venv
     source .venv/bin/activate
     pip install ".[examples]"
+
+On Windows, use `py -m venv .venv` and activate with `.venv\Scripts\activate`.
 
 The `examples` extra adds Pillow, which is only used to draw the example pictures.
 
@@ -38,7 +43,7 @@ The `examples` extra adds Pillow, which is only used to draw the example picture
 
 The example is a one-minute story about a lighthouse keeper and a seagull. Its pictures and music are drawn from code, so nothing needs downloading.
 
-    python examples/lighthouse/make_assets.py
+    python3 examples/lighthouse/make_assets.py
     dialogue-reel check examples/lighthouse/project.yaml
     dialogue-reel build examples/lighthouse/project.yaml
 
@@ -162,14 +167,14 @@ The voice step is kept in one small module (`src/dialogue_reel/tts.py`), so addi
 - Captions are in the same language as the script. There is no translation.
 - Music is looped from the start if it is shorter than the video.
 - Rendering is done with FFmpeg on the CPU. The one-minute example took about 30 seconds at 1080p on the test machine; slower computers will take longer. Use `--height 720` for quick previews.
-- Tested on Linux with FFmpeg 7.1. It should work on macOS and Windows, but that has not been checked yet.
+- Tested on Linux with FFmpeg 6.1 and 7.1. It should work on macOS and Windows, but that has not been checked yet.
 
 ## Contributing
 
 Issues and small pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). The tests run without internet:
 
     pip install -e ".[test]"
-    pytest
+    python3 -m pytest
 
 ## Licence
 

@@ -9,6 +9,9 @@ import wave
 from .tts import RATE
 
 ENC = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p']
+# AAC encoding adds a fraction of a decibel to the true peak. Normalise this far
+# under the ceiling so the finished MP4 still meets the setting.
+AAC_PEAK_HEADROOM_DB = 0.4
 
 
 class RenderError(RuntimeError):
@@ -84,33 +87,44 @@ def render_video(plan, size, zoom, build_dir, log=print):
         files.append(out)
     lst = os.path.join(build_dir, 'segments.txt')
     with open(lst, 'w', encoding='utf-8') as f:
-        f.writelines(f"file '{os.path.abspath(p)}'\n" for p in files)
+        for p in files:
+            # The concat demuxer quotes paths with single quotes.
+            quoted = os.path.abspath(p).replace("'", "'\\''")
+            f.write(f"file '{quoted}'\n")
     video = os.path.join(build_dir, 'video.mp4')
     run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', video])
     return video
 
 
 def build_voice_track(cues, speeches, total, out):
-    """Place each line's audio at its exact start time (sample accurate) in one mono WAV."""
+    """Place each line's audio at its exact start time in one mono WAV.
+
+    Writing forwards and hoping the next line starts later drifts when a clip
+    is longer than the gap, or when rounding puts the next start a few samples
+    early. This lays each clip into a buffer at its sample, so a later line
+    stays on time even if the previous one runs long.
+    """
+    total_samples = max(0, int(round(total * RATE)))
+    buf = bytearray(total_samples * 2)
+    for cue, sp in zip(cues, speeches):
+        start = int(round(cue.start * RATE))
+        with wave.open(sp.wav, 'rb') as r:
+            if r.getframerate() != RATE or r.getnchannels() != 1 or r.getsampwidth() != 2:
+                raise RenderError(f'{sp.wav} is not 48 kHz mono 16-bit')
+            data = r.readframes(r.getnframes())
+        if start < 0:
+            data = data[(-start) * 2:]
+            start = 0
+        if start >= total_samples or not data:
+            continue
+        data = data[: (total_samples - start) * 2]
+        end = start + len(data) // 2
+        buf[start * 2:end * 2] = data
     with wave.open(out, 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
-        pos = 0
-        for cue, sp in zip(cues, speeches):
-            start = int(round(cue.start * RATE))
-            if start > pos:
-                w.writeframes(b'\x00\x00' * (start - pos))
-                pos = start
-            with wave.open(sp.wav, 'rb') as r:
-                if r.getframerate() != RATE or r.getnchannels() != 1 or r.getsampwidth() != 2:
-                    raise RenderError(f'{sp.wav} is not 48 kHz mono 16-bit')
-                data = r.readframes(r.getnframes())
-            w.writeframes(data)
-            pos += len(data) // 2
-        end = int(round(total * RATE))
-        if end > pos:
-            w.writeframes(b'\x00\x00' * (end - pos))
+        w.writeframes(bytes(buf))
     return out
 
 
@@ -138,7 +152,7 @@ def loudnorm(src, out, target=-14.0, true_peak=-1.5):
     base = f'loudnorm=I={target}:TP={true_peak}:LRA=11'
     err = run(['ffmpeg', '-hide_banner', '-i', src, '-af', base + ':print_format=json', '-f', 'null', '-'])
     j = json.loads(err[err.rindex('{'):err.rindex('}') + 1])
-    if j['input_i'] in ('-inf', 'inf') or float(j['input_i']) < -70:
+    if j['input_i'] in ('-inf', 'inf') or float(j['input_i']) <= -70:
         # silent (for example --voices offline with no music): nothing to normalise
         run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-ar', str(RATE), out])
         return out

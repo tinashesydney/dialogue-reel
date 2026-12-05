@@ -2,7 +2,7 @@
 import json
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, Optional
 
 ASPECTS = {'16:9': (16, 9), '9:16': (9, 16), '1:1': (1, 1), '4:5': (4, 5)}
@@ -13,6 +13,19 @@ _COLOUR = re.compile(r'^#?[0-9A-Fa-f]{6}$')
 
 class ConfigError(ValueError):
     pass
+
+
+def _number(name, value, lo, hi, whole=False):
+    """Read a setting as a number in range. Booleans are rejected (they are ints in Python)."""
+    if isinstance(value, bool):
+        raise ConfigError(f'{name} must be a number')
+    try:
+        number = int(value) if whole else float(value)
+    except (TypeError, ValueError):
+        raise ConfigError(f'{name} must be {"a whole number" if whole else "a number"}') from None
+    if not lo <= number <= hi:
+        raise ConfigError(f'{name} must be between {lo} and {hi}')
+    return number
 
 
 @dataclass
@@ -86,8 +99,11 @@ def load_project(path: str, **overrides) -> Project:
 
     if 'script' not in data:
         raise ConfigError('project file needs "script": path to your script')
+    raw_chars = data.get('characters') or {}
+    if not isinstance(raw_chars, dict):
+        raise ConfigError('"characters" must be a mapping of names to voices')
     chars = {}
-    for name, c in (data.get('characters') or {}).items():
+    for name, c in raw_chars.items():
         if isinstance(c, str):
             c = {'voice': c}
         if not isinstance(c, dict) or not c.get('voice'):
@@ -119,10 +135,16 @@ def load_project(path: str, **overrides) -> Project:
             setattr(proj, k, rel(v) if k in ('output', 'music') else v)
     if proj.aspect not in ASPECTS:
         raise ConfigError(f'aspect must be one of {", ".join(ASPECTS)}')
-    if not 240 <= int(proj.height) <= 2160:
-        raise ConfigError('height must be between 240 and 2160')
-    if not 1 <= int(proj.fps) <= 60:
-        raise ConfigError('fps must be between 1 and 60')
-    if not 0 <= proj.zoom <= 0.5:
-        raise ConfigError('zoom must be between 0 and 0.5')
+    proj.height = _number('height', proj.height, 240, 2160, whole=True)
+    proj.fps = _number('fps', proj.fps, 1, 60, whole=True)
+    proj.zoom = _number('zoom', proj.zoom, 0, 0.5)
+    proj.lead_in = _number('lead_in', proj.lead_in, 0, 120)
+    proj.gap = _number('gap', proj.gap, 0, 30)
+    proj.scene_gap = _number('scene_gap', proj.scene_gap, 0, 30)
+    proj.tail = _number('tail', proj.tail, 0, 120)
+    proj.music_volume = _number('music_volume', proj.music_volume, 0, 2)
+    proj.loudness = _number('loudness', proj.loudness, -70, -5)
+    proj.true_peak = _number('true_peak', proj.true_peak, -9, 0)
+    proj.caption_max_chars = _number('caption_max_chars', proj.caption_max_chars, 1, 500, whole=True)
+    proj.tts_concurrency = _number('tts_concurrency', proj.tts_concurrency, 1, 16, whole=True)
     return proj

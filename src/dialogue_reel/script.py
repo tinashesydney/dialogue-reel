@@ -18,12 +18,13 @@ YAML format: a list where every item has one key, for example
 or a mapping with that list under "script".
 """
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import List, Optional
 
 MARKERS = ('scene', 'shot', 'clip', 'pause')
 _MARKER = re.compile(r'^\[\s*(\w+)\s*:\s*(.*?)\s*\]$')
-_LINE = re.compile(r"^([A-Za-z][\w .'\-]{0,40}?)\s*(?:\(([^)]*)\))?\s*:\s*(.*)$")
+# The first character is any letter, so a name like José is a speaker and not a continuation.
+_LINE = re.compile(r"^([^\W\d_][\w .'\-]{0,40}?)\s*(?:\(([^)]*)\))?\s*:\s*(.*)$")
 
 
 class ScriptError(ValueError):

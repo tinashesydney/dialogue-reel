@@ -31,6 +31,23 @@ def test_linger_never_overlaps():
     assert caps[1].end == 2.5
 
 
+def test_linger_does_not_shorten_a_tight_gap():
+    # A gap under 0.02s used to pull the first caption back, sometimes to before it started.
+    tight = build_captions([Cue(0, 'A', 'Hi', 0.0, 1.0), Cue(1, 'B', 'Yo', 1.01, 2.0)], linger=0.25)
+    assert tight[0].end == 1.0 and tight[0].start <= tight[0].end <= tight[1].start
+    tiny = build_captions([Cue(0, 'A', 'Hi', 0.0, 0.005), Cue(1, 'B', 'Yo', 0.01, 1.0)], linger=0.25)
+    assert tiny[0].end >= tiny[0].start and tiny[0].end <= tiny[1].start
+
+
+def test_split_prefers_a_clause_break():
+    t = 'A storm is coming tonight, and I need someone to keep watch for boats while I polish the big lamp.'
+    parts = split_text(t, 84)
+    assert parts == [
+        'A storm is coming tonight,',
+        'and I need someone to keep watch for boats while I polish the big lamp.',
+    ]
+
+
 def test_srt_format_and_names():
     cues = [Cue(0, 'Narrator', 'Once upon a time.', 0.6, 2.0), Cue(1, 'Ada', 'Hello.', 3723.5, 3724.25)]
     srt = to_srt(build_captions(cues, linger=0), {'Narrator': None, 'Ada': 'Keeper Ada'})

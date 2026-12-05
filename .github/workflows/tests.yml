@@ -11,16 +11,38 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      # ubuntu-latest is Ubuntu 26.04, and actions/setup-python has no 3.9 build for it.
+      # 3.10 is the oldest release that image can install. The package still accepts 3.9.
+      fail-fast: false
       matrix:
-        python-version: ["3.9", "3.11", "3.13"]
+        python-version: ["3.10", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg and the caption font
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
       - name: Install
         run: pip install -e ".[test]"
       - name: Run tests
         run: pytest -q
+
+  example:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install FFmpeg and the caption font
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Install
+        run: pip install -e ".[examples]"
+      - name: Check and build the example offline
+        run: |
+          python3 examples/lighthouse/make_assets.py
+          dialogue-reel check examples/lighthouse/project.yaml
+          dialogue-reel build examples/lighthouse/project.yaml --voices offline --height 240 --output /tmp/lighthouse.mp4
+          test -s /tmp/lighthouse.mp4
+          test -s /tmp/lighthouse.srt

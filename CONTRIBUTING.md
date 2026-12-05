@@ -9,7 +9,7 @@ Thanks for your interest. This is a small project maintained by one person, so p
 
 Set up for development:
 
-    python -m venv .venv
+    python3 -m venv .venv
     source .venv/bin/activate
     pip install -e ".[test]"
     pytest

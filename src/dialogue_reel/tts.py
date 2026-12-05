@@ -91,15 +91,25 @@ async def _edge_one(text, ch, wav, sem, attempts=4):
                 await asyncio.sleep(1.5 * (i + 1))
         else:
             raise RuntimeError(f'edge-tts failed for voice {ch.voice}: {last}')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', mp3, '-ar', str(RATE), '-ac', '1', '-c:a', 'pcm_s16le', wav], check=True)
+    try:
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', mp3, '-ar', str(RATE), '-ac', '1', '-c:a', 'pcm_s16le', wav], check=True)
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError(f'could not convert speech to wav ({ch.voice})') from e
     os.remove(mp3)
     return words
 
 
 def synthesise(lines, characters, cache_dir, backend='edge', concurrency=4, log=print):
-    """lines: list of (speaker, text). Returns a list of Speech in the same order."""
+    """lines: list of (speaker, text). Returns a list of Speech in the same order.
+
+    A repeated line shares one cache file. It is synthesised once, then reused,
+    including when several copies miss the cache in the same build. The edge
+    backend runs those jobs at the same time, so writing one file twice would race.
+    """
     os.makedirs(cache_dir, exist_ok=True)
-    jobs, results = [], [None] * len(lines)
+    results = [None] * len(lines)
+    pending = []
+    indexes = {}
     for i, (spk, text) in enumerate(lines):
         ch = characters[spk]
         key = cache_key(text, ch, backend)
@@ -108,26 +118,31 @@ def synthesise(lines, characters, cache_dir, backend='edge', concurrency=4, log=
         if os.path.exists(wav) and os.path.exists(meta):
             with open(meta, encoding='utf-8') as f:
                 results[i] = Speech(wav, wav_duration(wav), [tuple(w) for w in json.load(f)])
-        else:
-            jobs.append((i, text, ch, wav, meta))
-    if jobs:
-        log(f'voices: {len(jobs)} line(s) to synthesise ({backend}), {len(lines) - len(jobs)} cached')
+            continue
+        indexes.setdefault(wav, []).append(i)
+        if len(indexes[wav]) == 1:
+            pending.append((text, ch, wav, meta))
+    cached = sum(r is not None for r in results)
+    if pending:
+        log(f'voices: {len(pending)} line(s) to synthesise ({backend}), {cached} cached')
 
-    def store(i, wav, meta, words):
+    def store(wav, meta, words):
         with open(meta, 'w', encoding='utf-8') as f:
             json.dump(words, f)
-        results[i] = Speech(wav, wav_duration(wav), [tuple(w) for w in words])
+        speech = Speech(wav, wav_duration(wav), [tuple(w) for w in words])
+        for i in indexes[wav]:
+            results[i] = speech
 
     if backend == 'offline':
-        for i, text, ch, wav, meta in jobs:
-            store(i, wav, meta, _offline(text, ch, wav))
+        for text, ch, wav, meta in pending:
+            store(wav, meta, _offline(text, ch, wav))
     elif backend == 'edge':
         async def run_all():
-            sem = asyncio.Semaphore(max(1, concurrency))
-            return await asyncio.gather(*[_edge_one(text, ch, wav, sem) for _, text, ch, wav, _ in jobs])
-        if jobs:
-            for (i, _, _, wav, meta), words in zip(jobs, asyncio.run(run_all())):
-                store(i, wav, meta, words)
+            sem = asyncio.Semaphore(max(1, int(concurrency)))
+            return await asyncio.gather(*[_edge_one(text, ch, wav, sem) for text, ch, wav, _meta in pending])
+        if pending:
+            for (_text, _ch, wav, meta), words in zip(pending, asyncio.run(run_all())):
+                store(wav, meta, words)
     else:
         raise ValueError(f'unknown voice backend {backend!r}')
     return results
