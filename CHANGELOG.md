@@ -19,6 +19,7 @@ All notable changes to this project are recorded here. Versions follow [Semantic
 
 - A 480p preview of the example, `docs/lighthouse-preview.mp4`.
 - The CI workflow also builds the example with offline voices.
+- CI tests Python 3.10, 3.12 and 3.13. The current GitHub Ubuntu image has no Python 3.9 build. The package still runs on 3.9.
 
 ## [0.1.0] - 2026-10-22
 
